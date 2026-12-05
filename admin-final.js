@@ -52,3 +52,29 @@
   const oldNavigate=window.adminNavigate;window.adminNavigate=function(key){window.__finalAdminSection=key;return oldNavigate(key)};
   const oldRender=window.adminRenderProduction;window.adminRenderProduction=async function(){const s=window.__finalAdminSection;if(s==='admin-users')return renderAdmins();if(s==='roles')return renderRoles();if(s==='notifications')return renderNotifications();if(s==='settings')return renderSettings();return oldRender.apply(this,arguments)};
 })();
+
+/* Production admin guard: never render the workspace without a live database session. */
+(() => {
+  if (!location.pathname.startsWith('/admin') || location.pathname === '/admin/login') return;
+  const csrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )flirra_csrf=([^;]+)/)?.[1] || '');
+  window.adminSecureLogout = async () => {
+    await fetch('/api/admin/auth/logout', { method: 'POST', credentials: 'include', headers: { 'x-csrf-token': csrf() } });
+    location.replace('/admin/login');
+  };
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      const response = await fetch('/api/admin/auth/me', { credentials: 'include', cache: 'no-store' });
+      if (!response.ok) return location.replace('/admin/login');
+      const { data } = await response.json();
+      const name = data.displayName || data.email || 'Administrator';
+      const initials = name.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+      document.querySelectorAll('.admin-sidebar-foot b').forEach(node => { node.textContent = name; });
+      document.querySelectorAll('.admin-sidebar-foot small').forEach(node => { node.textContent = data.role === 'super_admin' ? 'Super Admin' : 'Administrator'; });
+      document.querySelectorAll('.admin-avatar').forEach(node => { node.textContent = initials; });
+      window.toggleAdminProfile = () => {
+        document.querySelector('.admin-profile-pop')?.remove();
+        document.querySelector('.admin-root')?.insertAdjacentHTML('beforeend', `<div class="admin-profile-pop"><b>${name.replaceAll('<','&lt;')}</b><small>${data.role === 'super_admin' ? 'Super Admin' : 'Administrator'}</small><hr><button onclick="toast('Profile details are managed from your account settings')">My profile</button><button onclick="adminNavigate('settings')">Account settings</button><button onclick="toggleAdminTheme()">Switch theme</button><button onclick="location.href='/discover'">Visit website</button><button class="admin-signout" onclick="adminSecureLogout()">⇥ Sign out</button></div>`);
+      };
+    } catch { location.replace('/admin/login'); }
+  });
+})();

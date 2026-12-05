@@ -221,6 +221,7 @@ for (const [module, sql] of Object.entries(adminQueries))
         next(e);
     } });
 app.use('/media/public', express.static(path.join(root, 'storage/public'), { fallthrough: false }));
+app.get('/admin/login', (_req, res) => res.sendFile(path.join(root, 'admin-login.html')));
 app.use(express.static(root, { extensions: ['html'] }));
 app.use((req, res) => { if (req.path.startsWith('/api/'))
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found' } }); res.sendFile(path.join(root, 'index.html')); });
