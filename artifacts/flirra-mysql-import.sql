@@ -152,7 +152,8 @@ CREATE TABLE IF NOT EXISTS coin_conversion_requests (
 
 -- Migration: 008_financial_review_workflows.sql
 ALTER TABLE withdrawal_requests MODIFY COLUMN status ENUM('pending','under_review','reserved','approved','processing','paid','rejected','failed','cancelled') NOT NULL DEFAULT 'pending';
-ALTER TABLE withdrawal_requests ADD COLUMN processing_fee DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER amount, ADD COLUMN net_amount DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER processing_fee, ADD COLUMN review_notes TEXT NULL AFTER payout_reference, ADD COLUMN reviewed_by BIGINT UNSIGNED NULL AFTER review_notes, ADD COLUMN reviewed_at DATETIME NULL AFTER reviewed_by;
+-- These accounting columns are already included in the canonical withdrawal_requests
+-- definition above. Do not re-add them during a rerun; MySQL returns #1060.
 CREATE TABLE IF NOT EXISTS withdrawal_status_history (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,withdrawal_id BIGINT UNSIGNED NOT NULL,from_status VARCHAR(30) NULL,to_status VARCHAR(30) NOT NULL,admin_user_id BIGINT UNSIGNED NULL,notes VARCHAR(1000) NULL,created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(withdrawal_id) REFERENCES withdrawal_requests(id),FOREIGN KEY(admin_user_id) REFERENCES users(id) ON DELETE SET NULL,INDEX idx_withdrawal_history(withdrawal_id,created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Migration: 009_moderation_safety.sql
