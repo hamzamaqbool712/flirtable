@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS admin_preferences (
+  user_id BIGINT UNSIGNED PRIMARY KEY,
+  theme ENUM('dark','light','system') NOT NULL DEFAULT 'dark',
+  notify_email BOOLEAN NOT NULL DEFAULT TRUE,
+  notify_in_app BOOLEAN NOT NULL DEFAULT TRUE,
+  notify_security BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO schema_migrations(version) VALUES('017_admin_preferences') ON DUPLICATE KEY UPDATE version=VALUES(version);

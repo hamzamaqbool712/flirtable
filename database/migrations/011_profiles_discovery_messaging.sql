@@ -5,5 +5,13 @@ CREATE TABLE IF NOT EXISTS message_attachments (id BIGINT UNSIGNED AUTO_INCREMEN
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_at DATETIME NULL, ADD COLUMN IF NOT EXISTS read_at DATETIME NULL;
 CREATE TABLE IF NOT EXISTS conversation_preferences (conversation_id BIGINT UNSIGNED NOT NULL,user_id BIGINT UNSIGNED NOT NULL,muted_until DATETIME NULL,archived_at DATETIME NULL,PRIMARY KEY(conversation_id,user_id),FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS typing_indicators (conversation_id BIGINT UNSIGNED NOT NULL,user_id BIGINT UNSIGNED NOT NULL,expires_at DATETIME NOT NULL,PRIMARY KEY(conversation_id,user_id),FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE INDEX idx_profiles_discovery ON profiles(country,gender,date_of_birth);
-CREATE INDEX idx_messages_incremental ON messages(conversation_id,id,created_at);
+SET @idx_exists := (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='profiles' AND index_name='idx_profiles_discovery');
+SET @idx_sql := IF(@idx_exists=0,'CREATE INDEX idx_profiles_discovery ON profiles(country,gender,date_of_birth)','SELECT 1');
+PREPARE idx_stmt FROM @idx_sql;
+EXECUTE idx_stmt;
+DEALLOCATE PREPARE idx_stmt;
+SET @idx_exists := (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='messages' AND index_name='idx_messages_incremental');
+SET @idx_sql := IF(@idx_exists=0,'CREATE INDEX idx_messages_incremental ON messages(conversation_id,id,created_at)','SELECT 1');
+PREPARE idx_stmt FROM @idx_sql;
+EXECUTE idx_stmt;
+DEALLOCATE PREPARE idx_stmt;

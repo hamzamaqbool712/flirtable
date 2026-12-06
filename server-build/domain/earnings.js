@@ -1,16 +1,31 @@
-export function validateCommission(platformPercent, userPercent) {
-    if (!Number.isFinite(platformPercent) || !Number.isFinite(userPercent) || platformPercent < 0 || userPercent < 0 || platformPercent > 100 || userPercent > 100 || Math.round((platformPercent + userPercent) * 100) !== 10000) {
-        throw new Error('Platform and user commission percentages must total 100%');
+export function validateEarningsSplit(split) {
+    const values = [split.platformCommissionPercent, split.userCommissionPercent];
+    if (values.some((value) => !Number.isFinite(value) || value < 0 || value > 100)) {
+        throw new Error('Commission percentages must be between 0 and 100');
+    }
+    if (Math.round((split.platformCommissionPercent + split.userCommissionPercent) * 100) !== 10000) {
+        throw new Error('Commission percentages must total 100%');
     }
 }
-export function eligibleForWithdrawal(input) {
-    return input.accountType !== 'guest' && input.status === 'active' && input.emailVerified && input.availableCashMinor >= input.minimumMinor;
+export function validateCommission(platformPercent, userPercent) {
+    validateEarningsSplit({ platformCommissionPercent: platformPercent, userCommissionPercent: userPercent });
 }
-export function calculateConversion(earnedCoins, coinRateMinorUnits, userPercent) {
-    if (!Number.isSafeInteger(earnedCoins) || earnedCoins <= 0 || !Number.isSafeInteger(coinRateMinorUnits) || coinRateMinorUnits <= 0)
-        throw new Error('Conversion values must be positive integer units');
-    validateCommission(100 - userPercent, userPercent);
-    const gross = earnedCoins * coinRateMinorUnits;
-    const userAmount = Math.floor((gross * userPercent) / 100);
-    return { grossAmountMinor: gross, platformFeeMinor: gross - userAmount, userAmountMinor: userAmount };
+export function eligibleForWithdrawal(input) {
+    return input.accountType !== 'guest' && input.status === 'active' && input.emailVerified && Number.isInteger(input.availableCashMinor) && input.availableCashMinor >= input.minimumMinor;
+}
+export function calculateConversion(earnedCoins, coinRateMinor, userPercent) {
+    if (!Number.isInteger(earnedCoins) || earnedCoins <= 0 || !Number.isInteger(coinRateMinor) || coinRateMinor <= 0)
+        throw new Error('Invalid conversion inputs');
+    if (!Number.isFinite(userPercent) || userPercent < 0 || userPercent > 100)
+        throw new Error('Invalid user earnings percentage');
+    const grossAmountMinor = earnedCoins * coinRateMinor;
+    const platformFeeMinor = Math.floor(grossAmountMinor * (100 - userPercent) / 100);
+    return { grossAmountMinor, platformFeeMinor, userAmountMinor: grossAmountMinor - platformFeeMinor };
+}
+export function splitEarnings(earnedCoins, split) {
+    if (!Number.isInteger(earnedCoins) || earnedCoins < 0)
+        throw new Error('Earned coins must be a non-negative integer');
+    validateEarningsSplit(split);
+    const platformCoins = Math.floor(earnedCoins * split.platformCommissionPercent / 100);
+    return { platformCoins, userCoins: earnedCoins - platformCoins };
 }

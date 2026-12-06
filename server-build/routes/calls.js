@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { AccessToken } from 'livekit-server-sdk';
-import { dbConfigured, env } from '../config/env.js';
+import { dbConfigured } from '../config/env.js';
 import { dbQuery, dbTransaction } from '../database/pool.js';
 import { getSessionUser } from '../auth/session.js';
+import { resolveIntegration } from '../integrations/config.js';
 const r = Router();
 const fail = (res, c, m, s = 400) => res.status(s).json({ error: { code: c, message: m } });
 async function current(req, res) { if (!dbConfigured) {
@@ -64,14 +65,15 @@ r.post('/:id/token', async (req, res, next) => { try {
     const u = await current(req, res);
     if (!u)
         return;
-    if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET)
+    const lk = await resolveIntegration('livekit');
+    if (!lk.serverUrl || !lk.apiKey || !lk.apiSecret || lk.enabled === 'false')
         return fail(res, 'LIVEKIT_NOT_CONFIGURED', 'LiveKit is not configured', 503);
     const x = await dbQuery('SELECT c.id,c.caller_id,c.recipient_id,s.room_name,c.status FROM call_requests c JOIN call_sessions s ON s.request_id=c.id WHERE c.id=? AND (c.caller_id=? OR c.recipient_id=?) AND c.status=\'accepted\' LIMIT 1', [req.params.id, u.id, u.id]);
     if (!x[0])
         return fail(res, 'CALL_ACCESS_DENIED', 'Call access denied', 403);
-    const token = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, { identity: `user-${u.id}`, ttl: '10m' });
+    const token = new AccessToken(lk.apiKey, lk.apiSecret, { identity: `user-${u.id}`, ttl: '10m' });
     token.addGrant({ roomJoin: true, room: x[0].room_name, canPublish: true, canSubscribe: true });
-    res.json({ data: { url: env.LIVEKIT_URL, token: await token.toJwt(), room: x[0].room_name } });
+    res.json({ data: { url: lk.serverUrl, token: await token.toJwt(), room: x[0].room_name } });
 }
 catch (e) {
     next(e);

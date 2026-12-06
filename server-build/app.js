@@ -23,6 +23,7 @@ import walletRouter from './routes/wallet.js';
 import notificationRouter from './routes/notifications.js';
 import { stripeWebhook } from './routes/payments.js';
 import liveRouter from './routes/live.js';
+import marketingRouter from './routes/marketing.js';
 const root = process.cwd();
 export const app = express();
 const runtime = { application: 'Flirra', version: '0.1.0', buildId: process.env.BUILD_ID || 'local-dev', startedAt: new Date().toISOString(), mode: env.DEMO_MODE ? 'demo' : 'production' };
@@ -52,6 +53,7 @@ app.use('/api/calls', callsRouter);
 app.use('/api', walletRouter);
 app.use('/api', notificationRouter);
 app.use('/api', liveRouter);
+app.use('/api', marketingRouter);
 app.post('/api/admin/invitations/accept', async (req, res, next) => { try {
     if (!dbConfigured)
         return res.status(503).json({ error: { code: 'DATABASE_NOT_CONFIGURED', message: 'Database is not configured' } });

@@ -4,6 +4,7 @@ import { AccessToken } from 'livekit-server-sdk';
 import { dbConfigured, env } from '../config/env.js';
 import { dbQuery } from '../database/pool.js';
 import { getSessionUser } from '../auth/session.js';
+import { resolveIntegration } from '../integrations/config.js';
 const r = Router();
 const fail = (res, c, m, s = 400) => res.status(s).json({ error: { code: c, message: m } });
 async function current(req, res) { if (!dbConfigured) {
@@ -45,17 +46,18 @@ r.post('/live-streams/:id/token', async (req, res, next) => { try {
     const u = await current(req, res);
     if (!u)
         return;
-    if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET)
+    const lk = await resolveIntegration('livekit');
+    if (!lk.serverUrl || !lk.apiKey || !lk.apiSecret || lk.enabled === 'false')
         return fail(res, 'LIVEKIT_NOT_CONFIGURED', 'Live streaming is not configured', 503);
     const rows = await dbQuery('SELECT id,host_user_id,room_name,status FROM live_streams WHERE id=? AND status IN (\'starting\',\'live\')', [req.params.id]);
     if (!rows[0])
         return fail(res, 'STREAM_UNAVAILABLE', 'Stream is not available', 404);
     const host = Number(rows[0].host_user_id) === Number(u.id);
-    const token = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, { identity: `user-${u.id}`, ttl: '10m' });
+    const token = new AccessToken(lk.apiKey, lk.apiSecret, { identity: `user-${u.id}`, ttl: '10m' });
     token.addGrant({ roomJoin: true, room: rows[0].room_name, canPublish: host, canSubscribe: true });
     if (!host)
         await dbQuery('INSERT INTO live_stream_viewers(stream_id,user_id) VALUES(?,?) ON DUPLICATE KEY UPDATE joined_at=UTC_TIMESTAMP(),left_at=NULL', [req.params.id, u.id]);
-    res.json({ data: { url: env.LIVEKIT_URL, token: await token.toJwt(), room: rows[0].room_name, host } });
+    res.json({ data: { url: lk.serverUrl, token: await token.toJwt(), room: rows[0].room_name, host } });
 }
 catch (e) {
     next(e);
