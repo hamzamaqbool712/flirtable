@@ -28,6 +28,9 @@ import marketingRouter from './routes/marketing.js';
 const root = process.cwd();
 export const app = express();
 const runtime = { application: 'Flirra', version: '0.1.0', buildId: process.env.BUILD_ID || 'local-dev', startedAt: new Date().toISOString(), mode: 'production' };
+// Hostinger terminates TLS and forwards the client address. This must be enabled
+// before express-rate-limit evaluates X-Forwarded-For.
+app.set('trust proxy', 1);
 app.use((req, res, next) => { if (req.path.startsWith('/api/'))
     res.setHeader('Cache-Control', 'no-store');
 else if (/\.(html?|js|css)$/.test(req.path))

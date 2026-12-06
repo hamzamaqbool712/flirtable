@@ -28,6 +28,9 @@ import marketingRouter from './routes/marketing.js';
 const root=process.cwd();
 export const app=express();
 const runtime={application:'Flirra',version:'0.1.0',buildId:process.env.BUILD_ID||'local-dev',startedAt:new Date().toISOString(),mode:'production'};
+// Hostinger terminates TLS and forwards the client address. This must be enabled
+// before express-rate-limit evaluates X-Forwarded-For.
+app.set('trust proxy',1);
 app.use((req,res,next)=>{if(req.path.startsWith('/api/'))res.setHeader('Cache-Control','no-store');else if(/\.(html?|js|css)$/.test(req.path))res.setHeader('Cache-Control','no-cache, must-revalidate');next()});
 app.use(helmet({contentSecurityPolicy:false}));app.post('/api/payments/webhook',express.raw({type:'application/json'}),stripeWebhook);app.use(express.json({limit:'1mb'}));app.use(cookieParser(env.SESSION_SECRET));app.use(requestLog);app.use(rateLimit({windowMs:60000,limit:120,standardHeaders:true,legacyHeaders:false}));app.use(requireCsrf);
 app.get('/api/health',async(_req,res)=>res.json({ok:true,database:await dbHealth()}));app.get('/api/runtime',async(_req,res)=>res.json({...runtime,database:await dbHealth()}));app.use('/api/auth',authRouter);app.use('/api/admin/auth',adminAuth);app.use('/api/admin',adminRouter);

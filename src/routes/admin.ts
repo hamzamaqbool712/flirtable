@@ -14,9 +14,8 @@ import {requireAdmin,AuthRequest} from '../middleware/auth.js';
 import {pageOf} from '../database/repositories.js';
 import {smtpConfigured,sendAuthEmail} from '../integrations/smtp.js';
 import {integrationMetadata,saveIntegration,integrationEnvMap} from '../integrations/config.js';
-import {testIntegration,sendIntegrationTestEmail} from '../integrations/diagnostics.js';
-import {resolveIntegration} from '../integrations/config.js';
 import {testIntegration,sendIntegrationTestEmail,validateProviderUrl} from '../integrations/diagnostics.js';
+import {resolveIntegration} from '../integrations/config.js';
 import {dbHealth} from '../database/pool.js';
 import {validateEarningsSplit} from '../domain/earnings.js';
 
