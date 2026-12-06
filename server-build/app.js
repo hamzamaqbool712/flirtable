@@ -40,7 +40,7 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), str
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser(env.SESSION_SECRET));
 app.use(requestLog);
-app.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false }));
+app.use('/api', rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 app.use(requireCsrf);
 app.get('/api/health', async (_req, res) => res.json({ ok: true, database: await dbHealth() }));
 app.get('/api/runtime', async (_req, res) => res.json({ ...runtime, database: await dbHealth() }));

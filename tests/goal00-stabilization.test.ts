@@ -10,6 +10,10 @@ describe('Goal 00 production stabilization',()=>{
     expect(read('src/app.ts')).toContain("app.set('trust proxy',1)");
   });
 
+  it('rate-limits API traffic without consuming the budget on static assets',()=>{
+    expect(read('src/app.ts')).toContain("app.use('/api',rateLimit(");
+  });
+
   it('uses one explicit MySQL collation for pooled connections',()=>{
     expect(read('src/database/pool.ts')).toContain("charset:'utf8mb4_unicode_ci'");
   });
