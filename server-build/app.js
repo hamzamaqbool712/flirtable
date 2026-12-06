@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import { dbHealth, dbQuery, dbTransaction } from './database/pool.js';
 import { dbConfigured, env } from './config/env.js';
 import { requireAdmin } from './middleware/auth.js';
+import { getSessionUser } from './auth/session.js';
 import { requestLog } from './middleware/request-log.js';
 import { z } from 'zod';
 import { pageOf, listUsers, listCreators, listPackages, listGifts, listReports, listAuditLogs, getSettings } from './database/repositories.js';
@@ -26,7 +27,7 @@ import liveRouter from './routes/live.js';
 import marketingRouter from './routes/marketing.js';
 const root = process.cwd();
 export const app = express();
-const runtime = { application: 'Flirra', version: '0.1.0', buildId: process.env.BUILD_ID || 'local-dev', startedAt: new Date().toISOString(), mode: env.DEMO_MODE ? 'demo' : 'production' };
+const runtime = { application: 'Flirra', version: '0.1.0', buildId: process.env.BUILD_ID || 'local-dev', startedAt: new Date().toISOString(), mode: 'production' };
 app.use((req, res, next) => { if (req.path.startsWith('/api/'))
     res.setHeader('Cache-Control', 'no-store');
 else if (/\.(html?|js|css)$/.test(req.path))
@@ -38,7 +39,7 @@ app.use(cookieParser(env.SESSION_SECRET));
 app.use(requestLog);
 app.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false }));
 app.use(requireCsrf);
-app.get('/api/health', async (_req, res) => res.json({ ok: true, database: await dbHealth(), demoMode: env.DEMO_MODE }));
+app.get('/api/health', async (_req, res) => res.json({ ok: true, database: await dbHealth() }));
 app.get('/api/runtime', async (_req, res) => res.json({ ...runtime, database: await dbHealth() }));
 app.use('/api/auth', authRouter);
 app.use('/api/admin/auth', adminAuth);
@@ -223,7 +224,17 @@ for (const [module, sql] of Object.entries(adminQueries))
         next(e);
     } });
 app.use('/media/public', express.static(path.join(root, 'storage/public'), { fallthrough: false }));
-app.get('/admin/login', (_req, res) => res.sendFile(path.join(root, 'admin-login.html')));
+app.get('/admin/login', (_req, res) => { res.clearCookie('flirra_local_admin', { path: '/' }); res.sendFile(path.join(root, 'admin-login.html')); });
+app.use('/admin', async (req, res, next) => { if (req.path === '/login')
+    return next(); try {
+    const user = await getSessionUser(req);
+    if (!user || !['admin', 'super_admin'].includes(user.role))
+        return res.redirect('/admin/login');
+    next();
+}
+catch (e) {
+    next(e);
+} });
 app.use(express.static(root, { extensions: ['html'] }));
 app.use((req, res) => { if (req.path.startsWith('/api/'))
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'API route not found' } }); res.sendFile(path.join(root, 'index.html')); });

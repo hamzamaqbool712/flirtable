@@ -5,7 +5,7 @@ import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import { dbConfigured } from '../config/env.js';
 import { dbQuery, dbTransaction } from '../database/pool.js';
-import { getSessionUser, issueSession, revokeAll, revokeSession, localAdminEnabled, issueLocalAdminSession } from '../auth/session.js';
+import { getSessionUser, issueSession, revokeAll, revokeSession } from '../auth/session.js';
 import { smtpConfigured, sendAuthEmail } from '../integrations/smtp.js';
 import { startOAuth, finishOAuth } from '../auth/oauth.js';
 const fail = (res, code, message, status = 400) => res.status(status).json({ error: { code, message } });
@@ -271,31 +271,6 @@ catch (e) {
     next(e);
 } });
 export const adminAuth = Router();
-adminAuth.post('/login', loginLimit, async (req, res, next) => { try {
-    if (!localAdminEnabled())
-        return next();
-    const b = credentials.parse(req.body || {}), email = (process.env.LOCAL_ADMIN_EMAIL || 'admin@gmail.com').toLowerCase(), password = process.env.LOCAL_ADMIN_PASSWORD || 'Admin123456789';
-    if (b.email.toLowerCase() !== email || b.password !== password)
-        return fail(res, 'INVALID_CREDENTIALS', 'Invalid local administrator credentials', 401);
-    const csrfToken = issueLocalAdminSession(res);
-    res.json({ data: { id: 0, email, role: 'super_admin', csrfToken } });
-}
-catch (e) {
-    if (e instanceof z.ZodError)
-        return fail(res, 'VALIDATION_ERROR', 'Invalid administrator credentials');
-    next(e);
-} });
-adminAuth.get('/me', async (req, res, next) => { try {
-    if (!localAdminEnabled())
-        return next();
-    const u = await getSessionUser(req);
-    if (!u)
-        return fail(res, 'FORBIDDEN', 'Administrator access required', 403);
-    res.json({ data: { id: 0, email: u.email, role: 'super_admin', displayName: u.displayName, avatarUrl: null, csrfToken: u.csrfToken } });
-}
-catch (e) {
-    next(e);
-} });
 adminAuth.post('/login', loginLimit, async (req, res, next) => { try {
     if (!dbConfigured)
         return fail(res, 'DATABASE_NOT_CONFIGURED', 'Database is not configured', 503);
